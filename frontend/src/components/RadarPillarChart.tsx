@@ -26,63 +26,73 @@ export default function RadarPillarChart({
   height = 290,
 }: Props) {
   const ref = useRef<HTMLDivElement>(null);
+  const inst = useRef<echarts.ECharts | null>(null);
 
   useEffect(() => {
     if (!ref.current) return;
     const chart = echarts.init(ref.current);
+    inst.current = chart;
+    const onResize = () => chart.resize();
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.removeEventListener("resize", onResize);
+      chart.dispose();
+      inst.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const chart = inst.current;
+    if (!chart) return;
 
     const seriesData: Array<Record<string, unknown>> = [];
     if (compareScores) {
       seriesData.push({
         value: PILLAR_KEYS.map((p) => compareScores[p.key] ?? 0),
         name: compareLabel,
-        areaStyle: { color: "rgba(148, 163, 184, 0.16)" },
-        lineStyle: { color: "#94a3b8", width: 2, type: "dashed" },
-        itemStyle: { color: "#94a3b8" },
+        areaStyle: { color: "rgba(155, 161, 173, 0.12)" },
+        lineStyle: { color: "#8C93A1", width: 1.8, type: "dashed" },
+        itemStyle: { color: "#8C93A1" },
       });
     }
     seriesData.push({
       value: PILLAR_KEYS.map((p) => scores[p.key] ?? 0),
       name: label,
-      areaStyle: { color: "rgba(34, 211, 238, 0.25)" },
-      lineStyle: { color: "#22d3ee", width: 2.5 },
-      itemStyle: { color: "#22d3ee" },
+      areaStyle: { color: "rgba(147, 180, 216, 0.22)" },
+      lineStyle: { color: "#A9C4E2", width: 2.2 },
+      itemStyle: { color: "#D2D7E0" },
     });
 
-    chart.setOption({
-      backgroundColor: "transparent",
-      tooltip: {
-        trigger: "item",
-        backgroundColor: "#0f172a",
-        borderColor: "#334155",
-        textStyle: { color: "#e2e8f0", fontSize: 12 },
-      },
-      legend: compareScores
-        ? {
-            bottom: 0,
-            textStyle: { color: "#94a3b8", fontSize: 12 },
-          }
-        : undefined,
-      radar: {
-        radius: "66%",
-        center: ["50%", compareScores ? "46%" : "52%"],
-        indicator: PILLAR_KEYS.map((p) => ({ name: p.name, max: 100 })),
-        axisName: { color: "#cbd5e1", fontSize: 12 },
-        splitArea: {
-          areaStyle: { color: ["rgba(15,23,42,0.4)", "rgba(30,41,59,0.25)"] },
+    chart.setOption(
+      {
+        backgroundColor: "transparent",
+        tooltip: {
+          trigger: "item",
+          backgroundColor: "#202329",
+          borderColor: "#3D424D",
+          textStyle: { color: "#E4E6EB", fontSize: 12 },
         },
-        splitLine: { lineStyle: { color: "#1e293b" } },
-        axisLine: { lineStyle: { color: "#334155" } },
+        legend: compareScores
+          ? {
+              bottom: 0,
+              textStyle: { color: "#9BA1AD", fontSize: 11 },
+            }
+          : undefined,
+        radar: {
+          radius: "64%",
+          center: ["50%", compareScores ? "46%" : "52%"],
+          indicator: PILLAR_KEYS.map((p) => ({ name: p.name, max: 100 })),
+          axisName: { color: "#B8BDC7", fontSize: 11 },
+          splitArea: {
+            areaStyle: { color: ["rgba(24,26,30,0.45)", "rgba(38,41,48,0.35)"] },
+          },
+          splitLine: { lineStyle: { color: "#2D313A" } },
+          axisLine: { lineStyle: { color: "#3A3F4A" } },
+        },
+        series: [{ type: "radar", data: seriesData }],
       },
-      series: [{ type: "radar", data: seriesData }],
-    });
-
-    const onResize = () => chart.resize();
-    window.addEventListener("resize", onResize);
-    return () => {
-      window.removeEventListener("resize", onResize);
-      chart.dispose();
-    };
+      { notMerge: true }
+    );
   }, [scores, label, compareScores, compareLabel]);
 
   return <div ref={ref} style={{ height }} className="w-full" />;
