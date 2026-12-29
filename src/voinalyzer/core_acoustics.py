@@ -58,14 +58,83 @@ def _two_pass_pitch(sound: parselmouth.Sound, time_step: float = 0.01) -> parsel
     return sound.to_pitch(time_step=time_step, pitch_floor=floor, pitch_ceiling=ceiling)
 
 
+def _correct_h1_h2_for_f1(
+    raw_h1_h2: float,
+    f0_hz: float,
+    f1_hz: Optional[float],
+    b1_hz: Optional[float],
+    sr: float,
+) -> float:
+    """Iseli-Alwan (2007) F1 resonator correction for H1* - H2*.
+
+    Removes the F1 resonance boost on H1 and H2 so high-F0 voices are not
+    falsely scored as heavy vocal weight when H2 approaches F1 (e.g. /i/, /u/).
+    """
+    if f1_hz is None or not np.isfinite(f1_hz) or f1_hz <= 120.0:
+        return raw_h1_h2
+    bw = float(b1_hz) if (b1_hz is not None and np.isfinite(b1_hz)) else 90.0
+    bw = max(45.0, min(260.0, bw))
+    r = float(np.exp(-np.pi * bw / sr))
+    theta = float(2.0 * np.pi * f1_hz / sr)
+
+    def _gain_db(freq: float) -> float:
+        omega = float(2.0 * np.pi * freq / sr)
+        d1 = max(1e-12, 1.0 - 2.0 * r * float(np.cos(omega - theta)) + r * r)
+        d2 = max(1e-12, 1.0 - 2.0 * r * float(np.cos(omega + theta)) + r * r)
+        return float(-10.0 * np.log10(d1 * d2))
+
+    gain_diff = max(-16.0, min(16.0, _gain_db(f0_hz) - _gain_db(2.0 * f0_hz)))
+    return float(raw_h1_h2 - gain_diff)
+
+
+def _extract_physical_formants_at_time(
+    formant_obj: parselmouth.Formant,
+    t: float,
+) -> Tuple[float, float, float, float, float]:
+    """Read Burg formant slots 1..5, reject broad spurious poles, and assign F1-F4 by physical band."""
+    candidates: List[Tuple[float, float]] = []
+    for slot in range(1, 6):
+        f = formant_obj.get_value_at_time(slot, t)
+        bw = formant_obj.get_bandwidth_at_time(slot, t)
+        if not np.isfinite(f) or f < 140.0 or f > 5600.0:
+            continue
+        if np.isfinite(bw) and (bw > 950.0 or bw > f * 0.75):
+            continue
+        candidates.append((float(f), float(bw) if np.isfinite(bw) else 90.0))
+
+    candidates.sort(key=lambda p: p[0])
+    p1 = next(((f, bw) for f, bw in candidates if 160.0 <= f <= 1150.0), None)
+    p2 = next(
+        ((f, bw) for f, bw in candidates if 650.0 <= f <= 3150.0 and (p1 is None or f > p1[0] + 180.0)),
+        None,
+    )
+    p3 = next(
+        ((f, bw) for f, bw in candidates if 1750.0 <= f <= 4150.0 and (p2 is None or f > p2[0] + 250.0)),
+        None,
+    )
+    p4 = next(
+        ((f, bw) for f, bw in candidates if 2750.0 <= f <= 5350.0 and (p3 is None or f > p3[0] + 300.0)),
+        None,
+    )
+    return (
+        p1[0] if p1 else np.nan,
+        p2[0] if p2 else np.nan,
+        p3[0] if p3 else np.nan,
+        p4[0] if p4 else np.nan,
+        p1[1] if p1 else np.nan,
+    )
+
+
 def _compute_h1_h2_voiced(
     y: np.ndarray,
     sr: int,
     times: np.ndarray,
     f0_hz: np.ndarray,
     voiced_mask: np.ndarray,
+    f1_hz: Optional[np.ndarray] = None,
+    b1_hz: Optional[np.ndarray] = None,
 ) -> Optional[float]:
-    """Estimate median H1 - H2 (dB) on steady voiced frames via zero-padded FFT."""
+    """Estimate median formant-corrected H1* - H2* (dB) on steady voiced frames via zero-padded FFT."""
     idx_list = np.where(voiced_mask)[0]
     if idx_list.size < 3:
         return None
@@ -104,7 +173,9 @@ def _compute_h1_h2_voiced(
             continue
         h1_db = float(np.max(spec_db[h1_mask]))
         h2_db = float(np.max(spec_db[h2_mask]))
-        diffs.append(h1_db - h2_db)
+        f1_val = float(f1_hz[idx]) if (f1_hz is not None and np.isfinite(f1_hz[idx])) else None
+        b1_val = float(b1_hz[idx]) if (b1_hz is not None and np.isfinite(b1_hz[idx])) else None
+        diffs.append(_correct_h1_h2_for_f1(h1_db - h2_db, f0, f1_val, b1_val, float(sr)))
 
     return float(np.median(diffs)) if diffs else None
 
@@ -114,6 +185,7 @@ def _compute_ltas_and_tilt(
     sr: int,
     times: np.ndarray,
     voiced_mask: np.ndarray,
+    f0_med: Optional[float] = None,
 ) -> Tuple[Optional[float], Optional[float]]:
     """Compute LTAS Alpha Ratio (1-5kHz vs 50Hz-1kHz) and Spectral Tilt (dB/oct) on voiced audio."""
     voiced_indices = np.where(voiced_mask)[0]
@@ -147,7 +219,8 @@ def _compute_ltas_and_tilt(
         e_high = float(np.trapezoid(psd[high_band], freqs[high_band]))
         alpha_ratio = float(10.0 * np.log10((e_high + 1e-18) / (e_low + 1e-18)))
 
-    tilt_band = (freqs >= 120.0) & (freqs <= min(4000.0, sr * 0.45))
+    tilt_lo = max(120.0, float(f0_med) * 0.90) if f0_med is not None else 120.0
+    tilt_band = (freqs >= tilt_lo) & (freqs <= min(4000.0, sr * 0.45))
     spectral_tilt: Optional[float] = None
     if np.sum(tilt_band) >= 10:
         log2_f = np.log2(freqs[tilt_band])
@@ -348,21 +421,16 @@ def analyze_core_acoustics(
     f2_arr = np.full(n_t, np.nan, dtype=np.float64)
     f3_arr = np.full(n_t, np.nan, dtype=np.float64)
     f4_arr = np.full(n_t, np.nan, dtype=np.float64)
+    b1_arr = np.full(n_t, np.nan, dtype=np.float64)
 
     for idx in np.where(voiced_mask)[0]:
         t = float(times[idx])
-        v1 = formant_obj.get_value_at_time(1, t)
-        v2 = formant_obj.get_value_at_time(2, t)
-        v3 = formant_obj.get_value_at_time(3, t)
-        v4 = formant_obj.get_value_at_time(4, t)
-        if np.isfinite(v1) and 150.0 < v1 < 1200.0:
-            f1_arr[idx] = v1
-        if np.isfinite(v2) and 600.0 < v2 < 3200.0:
-            f2_arr[idx] = v2
-        if np.isfinite(v3) and 1700.0 < v3 < 4200.0:
-            f3_arr[idx] = v3
-        if np.isfinite(v4) and 2700.0 < v4 < 5400.0:
-            f4_arr[idx] = v4
+        v1, v2, v3, v4, b1 = _extract_physical_formants_at_time(formant_obj, t)
+        f1_arr[idx] = v1
+        f2_arr[idx] = v2
+        f3_arr[idx] = v3
+        f4_arr[idx] = v4
+        b1_arr[idx] = b1
 
     def _safe_med(arr: np.ndarray) -> Optional[float]:
         valid = arr[np.isfinite(arr)]
@@ -419,15 +487,15 @@ def analyze_core_acoustics(
     valid_hnr = hnr_arr[voiced_mask & np.isfinite(hnr_arr)]
     hnr_med = float(np.median(valid_hnr)) if valid_hnr.size >= 3 else None
 
-    h1_h2 = _compute_h1_h2_voiced(y, sr, times, f0_arr, voiced_mask)
-    alpha_ratio, spectral_tilt = _compute_ltas_and_tilt(y, sr, times, voiced_mask)
+    h1_h2 = _compute_h1_h2_voiced(y, sr, times, f0_arr, voiced_mask, f1_hz=f1_arr, b1_hz=b1_arr)
+    alpha_ratio, spectral_tilt = _compute_ltas_and_tilt(y, sr, times, voiced_mask, f0_med=f0_med)
     cpps = _compute_cpps(sound)
 
     # Composite Weight Index (0=very light/thin, 100=very heavy/thick)
     weight_parts: List[Tuple[float, float]] = []
     if h1_h2 is not None:
-        # Typical H1-H2: +11 dB (very light/breathy) -> 0; -3 dB (very heavy/pressed) -> 100
-        w_h12 = _clamp((11.0 - h1_h2) / 14.0 * 100.0)
+        # Formant-corrected H1*-H2*: +15 dB (very light/breathy) -> 0; +1 dB (very heavy/pressed) -> 100
+        w_h12 = _clamp((15.0 - h1_h2) / 14.0 * 100.0)
         weight_parts.append((0.50, w_h12))
     if spectral_tilt is not None:
         # Typical voiced tilt: -16 dB/oct (very light/soft) -> 0; -6 dB/oct (heavy/rich harmonics) -> 100
@@ -446,7 +514,7 @@ def analyze_core_acoustics(
     # Composite Breathiness Index (0=crisp closure, 100=very breathy/airy)
     breath_parts: List[Tuple[float, float]] = []
     if h1_h2 is not None:
-        breath_parts.append((0.45, _clamp((h1_h2 - 0.0) / 14.0 * 100.0)))
+        breath_parts.append((0.45, _clamp((h1_h2 - 2.5) / 14.0 * 100.0)))
     if hnr_med is not None:
         # HNR 22 dB -> 0 breathy, HNR 6 dB -> 100 breathy/noisy
         breath_parts.append((0.40, _clamp((22.0 - hnr_med) / 16.0 * 100.0)))

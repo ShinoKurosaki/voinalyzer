@@ -1,28 +1,28 @@
 @import "tailwindcss";
 
 :root {
-  /* MD3 Neutral Gray Dark Tonal Surface System */
-  --md-surface: #121316;
-  --md-surface-container-low: #181A1E;
-  --md-surface-container: #1E2025;
-  --md-surface-container-high: #262930;
-  --md-surface-container-highest: #2F333C;
-  --md-outline: #494E59;
-  --md-outline-variant: #32363F;
+  /* MD3 Low-Saturation Cool Slate-Gray Dark System (Morandi Slate) */
+  --md-surface: #13161B;
+  --md-surface-container-low: #181C22;
+  --md-surface-container: #1E232B;
+  --md-surface-container-high: #262C36;
+  --md-surface-container-highest: #2F3643;
+  --md-outline: #4B5464;
+  --md-outline-variant: #323946;
 
-  --md-on-surface: #E4E6EB;
-  --md-on-surface-variant: #9BA1AD;
+  --md-on-surface: #E3E7EE;
+  --md-on-surface-variant: #9AA4B4;
 
-  /* Restrained Neutral-Cool Primary */
-  --md-primary: #D2D7E0;
-  --md-on-primary: #14161A;
-  --md-primary-container: #303540;
-  --md-on-primary-container: #ECEFF4;
+  /* Low-Saturation Slate-Blue Primary (calm, desaturated, unmistakable affordance) */
+  --md-primary: #9CB4CC;
+  --md-on-primary: #131A22;
+  --md-primary-container: #2B3746;
+  --md-on-primary-container: #DAE5F2;
 
   /* Muted Functional Semantic Tones */
-  --md-success: #8AC4A0;
-  --md-warning: #D8B474;
-  --md-error: #DF8B8B;
+  --md-success: #86BA9B;
+  --md-warning: #D4B47C;
+  --md-error: #D68F8F;
   --md-info: #93B4D8;
 }
 
@@ -35,7 +35,7 @@
   }
 }
 
-/* MD3 Small-Corner Utility Primitives */
+/* MD3 Small-Corner Utility Primitives (4px / 6px / 8px) */
 .md-card {
   background-color: var(--md-surface-container);
   border: 1px solid var(--md-outline-variant);
@@ -62,7 +62,7 @@
   transition: background-color 140ms ease, opacity 140ms ease;
 }
 .md-btn-filled:hover:not(:disabled) {
-  background-color: #E5E9F0;
+  background-color: #B1C5DA;
 }
 .md-btn-filled:disabled {
   opacity: 0.38;
@@ -70,16 +70,16 @@
 }
 
 .md-btn-tonal {
-  background-color: var(--md-surface-container-high);
-  color: var(--md-on-surface);
-  border: 1px solid var(--md-outline-variant);
+  background-color: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  border: 1px solid #3C4B5E;
   border-radius: 6px;
   font-weight: 500;
   transition: background-color 140ms ease, border-color 140ms ease;
 }
 .md-btn-tonal:hover:not(:disabled) {
-  background-color: var(--md-surface-container-highest);
-  border-color: var(--md-outline);
+  background-color: #354355;
+  border-color: #52647C;
 }
 .md-btn-tonal:disabled {
   opacity: 0.38;
@@ -95,7 +95,7 @@
   transition: background-color 140ms ease;
 }
 .md-btn-outlined:hover:not(:disabled) {
-  background-color: rgba(255, 255, 255, 0.05);
+  background-color: rgba(156, 180, 204, 0.08);
 }
 
 ::-webkit-scrollbar {
@@ -103,12 +103,12 @@
   height: 7px;
 }
 ::-webkit-scrollbar-track {
-  background: #14161A;
+  background: #14181E;
 }
 ::-webkit-scrollbar-thumb {
-  background: #32363F;
+  background: #323946;
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #494E59;
+  background: #4B5464;
 }

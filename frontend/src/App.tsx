@@ -214,9 +214,9 @@ export default function App() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#121316] text-[#E4E6EB]">
-      {/* MD3 Neutral Gray Top App Bar */}
-      <header className="sticky top-0 z-20 border-b border-[#2B2F37] bg-[#181A1E]/95 backdrop-blur-sm">
+    <div className="min-h-screen bg-[#13161B] text-[#E3E7EE]">
+      {/* MD3 Low-Saturation Slate-Gray Top App Bar */}
+      <header className="sticky top-0 z-20 border-b border-[#2D3440] bg-[#181C22]/95 backdrop-blur-sm">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 md:px-6">
           {/* Brand */}
           <div className="flex items-center gap-2.5">
@@ -238,7 +238,7 @@ export default function App() {
           </div>
 
           {/* Desktop MD3 Navigation Tabs */}
-          <nav className="hidden items-center gap-1 rounded-md border border-[#2F333C] bg-[#14161A] p-1 md:flex">
+          <nav className="hidden items-center gap-1 rounded-md border border-[#303744] bg-[#14181E] p-1 md:flex">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = tab === item.key;
@@ -248,8 +248,8 @@ export default function App() {
                   onClick={() => setTab(item.key)}
                   className={`flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition ${
                     active
-                      ? "bg-[#303540] text-[#F1F3F6]"
-                      : "text-[#9BA1AD] hover:bg-[#22252C] hover:text-[#E4E6EB]"
+                      ? "bg-[#2B3746] text-[#E2ECF7]"
+                      : "text-[#9AA4B4] hover:bg-[#222832] hover:text-[#E3E7EE]"
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5" />
@@ -266,7 +266,7 @@ export default function App() {
 
           {/* Right Controls: MD3 Segmented Target Button + Models */}
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex overflow-hidden rounded-md border border-[#383D47] bg-[#14161A] text-xs">
+            <div className="inline-flex overflow-hidden rounded-md border border-[#384150] bg-[#14181E] text-xs">
               {(
                 [
                   { id: "mtf", label: "女性化" },
@@ -280,14 +280,14 @@ export default function App() {
                     key={t.id}
                     onClick={() => setTargetProfile(t.id)}
                     className={`flex items-center gap-1 px-2.5 py-1.5 transition ${
-                      idx > 0 ? "border-l border-[#383D47]" : ""
+                      idx > 0 ? "border-l border-[#384150]" : ""
                     } ${
                       active
-                        ? "bg-[#303540] font-semibold text-[#F1F3F6]"
-                        : "text-[#9BA1AD] hover:bg-[#22252C] hover:text-[#E4E6EB]"
+                        ? "bg-[#2B3746] font-semibold text-[#E2ECF7]"
+                        : "text-[#9AA4B4] hover:bg-[#222832] hover:text-[#E3E7EE]"
                     }`}
                   >
-                    {active && <Check className="h-3 w-3 text-[#D2D7E0]" />}
+                    {active && <Check className="h-3 w-3 text-[#9CB4CC]" />}
                     {t.label}
                   </button>
                 );

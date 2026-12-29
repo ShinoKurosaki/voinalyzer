@@ -7,6 +7,7 @@ from typing import Any, Dict, Optional
 import numpy as np
 import parselmouth
 
+from .core_acoustics import _correct_h1_h2_for_f1, _extract_physical_formants_at_time
 from .models import DEFAULT_TARGET_RANGES, TargetProfile, TargetRanges
 
 
@@ -104,7 +105,7 @@ def analyze_live_chunk(
     max_formant = 5000.0 if f0_med < 145.0 else (5500.0 if f0_med < 200.0 else 5800.0)
     max_formant = min(max_formant, eff_sr * 0.47)
 
-    f1 = f2 = f3 = f4 = np.nan
+    f1 = f2 = f3 = f4 = b1 = np.nan
     try:
         formant_obj = sound.to_formant_burg(
             time_step=0.02,
@@ -114,10 +115,7 @@ def analyze_live_chunk(
             pre_emphasis_from=50.0,
         )
         mid_t = float(dur_sec * 0.5)
-        f1 = formant_obj.get_value_at_time(1, mid_t)
-        f2 = formant_obj.get_value_at_time(2, mid_t)
-        f3 = formant_obj.get_value_at_time(3, mid_t)
-        f4 = formant_obj.get_value_at_time(4, mid_t)
+        f1, f2, f3, f4, b1 = _extract_physical_formants_at_time(formant_obj, mid_t)
     except Exception:
         pass
 
@@ -149,8 +147,15 @@ def analyze_live_chunk(
     h2_m = (freqs >= 2.0 * f0_med * 0.85) & (freqs <= 2.0 * f0_med * 1.15)
     w_parts = []
     if np.any(h1_m) and np.any(h2_m):
-        h1_h2 = float(np.max(spec_db[h1_m]) - np.max(spec_db[h2_m]))
-        w_parts.append((0.60, _clamp((11.0 - h1_h2) / 14.0 * 100.0)))
+        raw_h1_h2 = float(np.max(spec_db[h1_m]) - np.max(spec_db[h2_m]))
+        h1_h2 = _correct_h1_h2_for_f1(
+            raw_h1_h2,
+            f0_med,
+            float(f1) if np.isfinite(f1) else None,
+            float(b1) if np.isfinite(b1) else None,
+            eff_sr,
+        )
+        w_parts.append((0.60, _clamp((15.0 - h1_h2) / 14.0 * 100.0)))
     lo_m = (freqs >= 50.0) & (freqs < 1000.0)
     hi_m = (freqs >= 1000.0) & (freqs <= min(5000.0, eff_sr * 0.48))
     if np.any(lo_m) and np.any(hi_m):

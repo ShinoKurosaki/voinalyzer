@@ -31,3 +31,12 @@ src-tauri/binaries/*.exe
 frontend/node_modules/
 frontend/dist/
 *.tsbuildinfo
+
+# Compose Multiplatform / Android Gradle artifacts
+compose-app/.gradle/
+compose-app/local.properties
+compose-app/**/build/
+*.apk
+*.aab
+.idea/
+*.iml
