@@ -12,7 +12,6 @@ import {
   Radio,
   Trash2,
   Upload,
-  Waves,
   X,
 } from "lucide-react";
 import {
@@ -220,8 +219,14 @@ export default function App() {
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 md:px-6">
           {/* Brand */}
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-md border border-[#3E434E] bg-[#262930] text-[#E4E6EB]">
-              <Waves className="h-4 w-4" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-md border border-[#D4D8E0] bg-white shadow-xs">
+              <svg viewBox="0 0 100 100" className="h-6 w-6" aria-hidden="true">
+                <line x1="23" y1="45" x2="23" y2="55" stroke="#949496" strokeWidth="7" strokeLinecap="round" />
+                <line x1="36.5" y1="36" x2="36.5" y2="64" stroke="#949496" strokeWidth="7.8" strokeLinecap="round" />
+                <line x1="50" y1="25" x2="50" y2="75" stroke="#949496" strokeWidth="8.6" strokeLinecap="round" />
+                <line x1="63.5" y1="36" x2="63.5" y2="64" stroke="#949496" strokeWidth="7.8" strokeLinecap="round" />
+                <line x1="77" y1="45" x2="77" y2="55" stroke="#949496" strokeWidth="7" strokeLinecap="round" />
+              </svg>
             </div>
             <div>
               <div className="flex items-center gap-2">
