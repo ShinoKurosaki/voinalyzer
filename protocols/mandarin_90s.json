@@ -1,0 +1,97 @@
+{
+  "protocol_id": "mandarin_90s_v1",
+  "title": "Voinalyzer 90 秒中文标准化嗓音体检协议",
+  "version": "1.0.0",
+  "recommended_setup": {
+    "sample_rate_hz": 48000,
+    "channels": 1,
+    "mic_distance_cm": "15-20",
+    "environment": "安静室内，关闭系统自带降噪/自动增益（AGC），嘴巴略微偏离麦芯 15° 防喷麦"
+  },
+  "steps": [
+    {
+      "id": "step1_sustained_vowels",
+      "order": 1,
+      "title": "稳态单元音（啊 / 衣 / 乌）",
+      "duration_sec": 15,
+      "instruction": "用你当前最自然舒适的训练音色，分别平稳持续发“啊（a）”、“衣（i）”、“乌（u）”各 3–5 秒，中间正常换气。不要刻意憋气或拉高音调。",
+      "prompts": [
+        "啊————（持续 3–5 秒）",
+        "衣————（持续 3–5 秒）",
+        "乌————（持续 3–5 秒）"
+      ],
+      "primary_metrics": [
+        "F1-F4 稳态共振峰与 VTL",
+        "元音空间面积 (VSA / VAI)",
+        "Vocal Weight (H1-H2 / CPPS / HNR)",
+        "声带稳定性 (Jitter / Shimmer)",
+        "最长发声效率参考"
+      ]
+    },
+    {
+      "id": "step2_pitch_glide",
+      "order": 2,
+      "title": "自然滑音（低 → 高 → 低）",
+      "duration_sec": 10,
+      "instruction": "用“呜（u）”或“啊（a）”从你舒适的最低音平稳滑到最高音，再平稳滑回最低音，重复 1–2 次。如中途破音或切换假声，无需强撑，顺其自然即可。",
+      "prompts": [
+        "呜~~~~（低 → 高 → 低，平滑过渡）"
+      ],
+      "primary_metrics": [
+        "真实有效音域 (VRP 简版)",
+        "换声点 (Passaggio) 位置与断层检测"
+      ]
+    },
+    {
+      "id": "step3_standard_reading",
+      "order": 3,
+      "title": "标准中文短文朗读",
+      "duration_sec": 25,
+      "instruction": "用平常和朋友聊天的自然语速朗读下面这段文字，注意不要像播音腔一样刻意朗诵。",
+      "prompts": [
+        "清晨四点，细雨洒在青石板路上，空气里飘着淡淡的松木香。思思轻轻推开木门，试着听听巷子口有没有脚步声？其实街上静悄悄的，只有屋檐下的水滴啪嗒啪嗒地落进水洼。她深吸一口气，笑着对自己说：今天一定是个很舒服的好天气吧！"
+      ],
+      "phonetic_coverage_notes": "覆盖高频清擦音（四/细/洒/思/试/青/轻/气）、送气塞音（推/听/啪/嗒/口）、三元音极点（啊/衣/乌）、词首零声母起音（安/一/屋）、陈述/疑问/感叹三种句尾语调。",
+      "primary_metrics": [
+        "习惯音高与目标区占比",
+        "Alpha Ratio / Spectral Tilt",
+        "清擦音频谱质心 (COG)",
+        "起音方式 (硬/软起音)",
+        "去声调宏观语调起伏与节奏 (%V / PVI)",
+        "鼻化度 (A1-P0)"
+      ]
+    },
+    {
+      "id": "step4_loudness_ladder",
+      "order": 4,
+      "title": "音量阶梯抗压测试",
+      "duration_sec": 10,
+      "instruction": "用“轻声 → 正常音量 → 偏大声（像喊隔壁房间的人）”依次说下面这句话，感受喉咙是否发紧。",
+      "prompts": [
+        "（轻声）等一下，我马上就过来！",
+        "（正常）等一下，我马上就过来！",
+        "（大声）等一下，我马上就过来！"
+      ],
+      "primary_metrics": [
+        "音量-音高与声带重量耦合稳定性",
+        "大声场景下的喉部挤压代偿预警"
+      ]
+    },
+    {
+      "id": "step5_spontaneous_speech",
+      "order": 5,
+      "title": "30 秒即兴口语",
+      "duration_sec": 30,
+      "instruction": "像给朋友发语音一样，自由聊 30 秒：说说你今天吃了什么，或者最近看过的一部作品/玩的游戏。无需背稿，允许自然停顿和“嗯/呃”。",
+      "prompts": [
+        "话题参考：今天吃了什么？ / 最近最喜欢的一件小事是什么？"
+      ],
+      "primary_metrics": [
+        "长段说话时间轴漂移 (F0 / VTL / Weight 耐久度)",
+        "无意识填充词与换气基线",
+        "气泡音占比与日常真实习惯",
+        "AI 听觉第一印象切片曲线"
+      ]
+    }
+  ]
+}

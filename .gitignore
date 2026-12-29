@@ -1,0 +1,33 @@
+# Python & virtualenvs
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+
+# Local private recordings, databases & exported reports (privacy-first!)
+recordings/
+reports/
+report*.json
+*.wav
+*.mp3
+*.m4a
+*.flac
+*.ogg
+*.db
+*.db-wal
+*.db-shm
+
+# Model caches
+models/
+*.onnx
+
+# Tauri & Frontend build artifacts
+src-tauri/target/
+src-tauri/gen/
+src-tauri/binaries/*.exe
+frontend/node_modules/
+frontend/dist/
+*.tsbuildinfo
