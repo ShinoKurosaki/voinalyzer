@@ -1,6 +1,6 @@
 [package]
 name = "voinalyzer-desktop"
-version = "0.3.1"
+version = "0.3.2"
 description = "Voinalyzer - 100% local offline acoustic evaluation desktop lab for transgender voice training"
 authors = ["Voinalyzer"]
 edition = "2021"
