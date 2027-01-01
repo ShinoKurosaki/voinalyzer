@@ -1,6 +1,6 @@
-import { useState } from "react";
-import { BookmarkCheck, Trash2 } from "lucide-react";
-import { compareSessions, deleteSession } from "../api";
+import { useEffect, useRef, useState } from "react";
+import { BookmarkCheck, Pause, Play, Trash2 } from "lucide-react";
+import { compareSessions, deleteSession, resolveApiUrl } from "../api";
 import FullnessMatrixChart from "../components/FullnessMatrixChart";
 import RadarPillarChart from "../components/RadarPillarChart";
 import type { CompareResponse, SessionSummary } from "../types";
@@ -25,6 +25,30 @@ export default function CompareHistoryPage({
   const [compareData, setCompareData] = useState<CompareResponse | null>(null);
   const [loadingCmp, setLoadingCmp] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [playingId, setPlayingId] = useState<string | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    return () => {
+      audioRef.current?.pause();
+      audioRef.current = null;
+    };
+  }, []);
+
+  const togglePlayHistory = (id: string) => {
+    if (playingId === id) {
+      audioRef.current?.pause();
+      setPlayingId(null);
+      return;
+    }
+    audioRef.current?.pause();
+    const audio = new Audio(resolveApiUrl(`/api/history/${encodeURIComponent(id)}/audio`));
+    audioRef.current = audio;
+    audio.onended = () => setPlayingId(null);
+    audio.onerror = () => setPlayingId(null);
+    setPlayingId(id);
+    audio.play().catch(() => setPlayingId(null));
+  };
 
   const runCompare = async (aId = beforeId, bId = afterId) => {
     if (!aId || !bId || aId === bId) {
@@ -197,6 +221,21 @@ export default function CompareHistoryPage({
                   className="flex items-center gap-1.5"
                   onClick={(e) => e.stopPropagation()}
                 >
+                  <button
+                    onClick={() => togglePlayHistory(item.id)}
+                    className={`flex h-7 w-7 items-center justify-center rounded-full transition ${
+                      playingId === item.id
+                        ? "bg-[#B3C6F9] text-[#1D2D52]"
+                        : "bg-[#23262E] text-[#A9AAB5] hover:text-[#E4E5F0]"
+                    }`}
+                    title={playingId === item.id ? "暂停" : "播放"}
+                  >
+                    {playingId === item.id ? (
+                      <Pause className="h-3.5 w-3.5" />
+                    ) : (
+                      <Play className="ml-0.5 h-3.5 w-3.5" />
+                    )}
+                  </button>
                   <button
                     onClick={() => setBeforeId(item.id)}
                     className={`rounded-full px-3 py-1 text-[12px] font-semibold transition ${
