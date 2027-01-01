@@ -2,13 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import {
   Activity,
   ArrowRightLeft,
-  Check,
   ClipboardList,
   Cpu,
   Download,
   FolderOpen,
   Loader2,
-  Lock,
   Radio,
   Trash2,
   Upload,
@@ -23,7 +21,6 @@ import {
   fetchTargets,
   importLocalModel,
   initApiBridge,
-  isTauriDesktop,
   openLocalModelsDir,
 } from "./api";
 import AssessmentPage from "./pages/AssessmentPage";
@@ -38,12 +35,12 @@ import type {
   TargetRanges,
 } from "./types";
 
-type TabKey = "assess" | "live" | "report" | "history";
+type TabKey = "live" | "assess" | "report" | "history";
 
 const FALLBACK_TARGETS: Record<string, TargetRanges> = {
   mtf: {
     profile: "mtf",
-    label_zh: "女性化目标区 (MTF)",
+    label_zh: "女性化",
     f0_min_hz: 175,
     f0_max_hz: 245,
     vtl_min_cm: 13.5,
@@ -55,23 +52,9 @@ const FALLBACK_TARGETS: Record<string, TargetRanges> = {
     fricative_cog_min_hz: 5800,
     fricative_cog_max_hz: 9000,
   },
-  ftm: {
-    profile: "ftm",
-    label_zh: "男性化目标区 (FTM)",
-    f0_min_hz: 90,
-    f0_max_hz: 145,
-    vtl_min_cm: 16.2,
-    vtl_max_cm: 18.5,
-    size_score_min: 10,
-    size_score_max: 42,
-    weight_score_min: 55,
-    weight_score_max: 85,
-    fricative_cog_min_hz: 3500,
-    fricative_cog_max_hz: 5800,
-  },
   androgynous: {
     profile: "androgynous",
-    label_zh: "中性化目标区 (Androgynous)",
+    label_zh: "中性化",
     f0_min_hz: 145,
     f0_max_hz: 185,
     vtl_min_cm: 15.0,
@@ -83,22 +66,37 @@ const FALLBACK_TARGETS: Record<string, TargetRanges> = {
     fricative_cog_min_hz: 4800,
     fricative_cog_max_hz: 6800,
   },
+  ftm: {
+    profile: "ftm",
+    label_zh: "男性化",
+    f0_min_hz: 90,
+    f0_max_hz: 145,
+    vtl_min_cm: 16.2,
+    vtl_max_cm: 18.5,
+    size_score_min: 10,
+    size_score_max: 42,
+    weight_score_min: 55,
+    weight_score_max: 85,
+    fricative_cog_min_hz: 3500,
+    fricative_cog_max_hz: 5800,
+  },
 };
 
 export default function App() {
-  const [tab, setTab] = useState<TabKey>("assess");
+  const [tab, setTab] = useState<TabKey>("live");
   const [targetProfile, setTargetProfile] = useState<TargetProfile>("mtf");
   const [targets, setTargets] = useState<Record<string, TargetRanges>>(FALLBACK_TARGETS);
   const [history, setHistory] = useState<SessionSummary[]>([]);
   const [currentReport, setCurrentReport] = useState<SessionDetail | null>(null);
   const [refSession, setRefSession] = useState<{ id: string; label: string } | null>(null);
+  const [engineReady, setEngineReady] = useState(false);
+  const [engineError, setEngineError] = useState<string | null>(null);
+
   const [modelsOpen, setModelsOpen] = useState(false);
   const [models, setModels] = useState<LocalModelInfo[]>([]);
-  const [modelsDir, setModelsDir] = useState("");
+  const [modelsDir, setModelsDir] = useState<string>("");
   const [busyModelId, setBusyModelId] = useState<string | null>(null);
   const [modelMsg, setModelMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
-  const [engineReady, setEngineReady] = useState(!isTauriDesktop());
-  const [engineError, setEngineError] = useState<string | null>(null);
   const onnxInputRef = useRef<HTMLInputElement>(null);
   const importTargetRef = useRef<string | null>(null);
 
@@ -123,15 +121,13 @@ export default function App() {
       .then(() => {
         if (!active) return;
         setEngineReady(true);
-        fetchTargets()
-          .then(setTargets)
-          .catch(() => {});
+        fetchTargets().then(setTargets).catch(() => {});
         refreshHistory();
         refreshModels();
       })
       .catch((e) => {
         if (!active) return;
-        setEngineError(e instanceof Error ? e.message : "本地声学引擎启动失败");
+        setEngineError(e instanceof Error ? e.message : "连接失败");
       });
     return () => {
       active = false;
@@ -143,33 +139,24 @@ export default function App() {
     setBusyModelId(id);
     try {
       const res = await downloadLocalModel(id);
-      setModelMsg({
-        type: "ok",
-        text: `已下载并校验 ${id} (${res.size_mb} MB)，下次分析将自动启用。`,
-      });
+      setModelMsg({ type: "ok", text: `已下载 ${id} (${res.size_mb} MB)` });
       refreshModels();
     } catch (e) {
-      setModelMsg({ type: "err", text: `下载失败：${e instanceof Error ? e.message : "未知错误"}` });
+      setModelMsg({ type: "err", text: e instanceof Error ? e.message : "下载失败" });
     } finally {
       setBusyModelId(null);
     }
   };
 
   const handleImportModelFile = async (id: string, file: File) => {
-    setModelMsg({
-      type: "ok",
-      text: `正在流式导入并校验 ${id}（${(file.size / 1024 / 1024).toFixed(1)} MB），请稍候...`,
-    });
+    setModelMsg(null);
     setBusyModelId(id);
     try {
       const res = await importLocalModel(id, file);
-      setModelMsg({
-        type: "ok",
-        text: `已校验并导入 ${id} (${res.size_mb} MB)，下次分析将自动启用。`,
-      });
+      setModelMsg({ type: "ok", text: `已导入 ${id} (${res.size_mb} MB)` });
       refreshModels();
     } catch (e) {
-      setModelMsg({ type: "err", text: `导入失败：${e instanceof Error ? e.message : "未知错误"}` });
+      setModelMsg({ type: "err", text: e instanceof Error ? e.message : "导入失败" });
     } finally {
       setBusyModelId(null);
       importTargetRef.current = null;
@@ -177,17 +164,15 @@ export default function App() {
   };
 
   const handleDeleteModel = async (id: string) => {
-    if (!window.confirm(`确定删除本地模型 ${id} 吗？（删除后自动切回 0 参数物理 DSP 引擎）`)) {
-      return;
-    }
+    if (!window.confirm(`删除 ${id}？`)) return;
     setModelMsg(null);
     setBusyModelId(id);
     try {
       await deleteLocalModel(id);
-      setModelMsg({ type: "ok", text: `已删除本地模型 ${id}。` });
+      setModelMsg({ type: "ok", text: `已删除 ${id}` });
       refreshModels();
     } catch (e) {
-      setModelMsg({ type: "err", text: `删除失败：${e instanceof Error ? e.message : "未知错误"}` });
+      setModelMsg({ type: "err", text: e instanceof Error ? e.message : "删除失败" });
     } finally {
       setBusyModelId(null);
     }
@@ -205,45 +190,32 @@ export default function App() {
 
   const activeTargetRanges = targets[targetProfile] ?? FALLBACK_TARGETS.mtf;
 
-  const navItems: Array<{ key: TabKey; label: string; shortLabel: string; icon: typeof Radio }> = [
-    { key: "live", label: "实时练声台", shortLabel: "实时", icon: Radio },
-    { key: "assess", label: "90秒体检与导入", shortLabel: "体检", icon: ClipboardList },
-    { key: "report", label: "全景诊断报告", shortLabel: "报告", icon: Activity },
-    { key: "history", label: "历史与对比", shortLabel: "历史", icon: ArrowRightLeft },
+  const navItems: Array<{ key: TabKey; label: string; icon: typeof Radio }> = [
+    { key: "live", label: "实时", icon: Radio },
+    { key: "assess", label: "体检", icon: ClipboardList },
+    { key: "report", label: "报告", icon: Activity },
+    { key: "history", label: "历史", icon: ArrowRightLeft },
   ];
 
   return (
-    <div className="min-h-screen bg-[#13161B] text-[#E3E7EE]">
-      {/* MD3 Low-Saturation Slate-Gray Top App Bar */}
-      <header className="sticky top-0 z-20 border-b border-[#2D3440] bg-[#181C22]/95 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 md:px-6">
+    <div className="min-h-screen bg-[#0D0E12] text-[#E4E5F0]">
+      {/* Quiet Top Bar — zero borders, zero tagline clutter */}
+      <header className="sticky top-0 z-20 bg-[#0D0E12]/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3.5">
           {/* Brand */}
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-md border border-[#D4D8E0] bg-white shadow-xs">
-              <svg viewBox="0 0 100 100" className="h-6 w-6" aria-hidden="true">
-                <line x1="23" y1="45" x2="23" y2="55" stroke="#949496" strokeWidth="7" strokeLinecap="round" />
-                <line x1="36.5" y1="36" x2="36.5" y2="64" stroke="#949496" strokeWidth="7.8" strokeLinecap="round" />
-                <line x1="50" y1="25" x2="50" y2="75" stroke="#949496" strokeWidth="8.6" strokeLinecap="round" />
-                <line x1="63.5" y1="36" x2="63.5" y2="64" stroke="#949496" strokeWidth="7.8" strokeLinecap="round" />
-                <line x1="77" y1="45" x2="77" y2="55" stroke="#949496" strokeWidth="7" strokeLinecap="round" />
-              </svg>
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-sm font-semibold tracking-tight text-[#F1F3F6]">Voinalyzer</h1>
-                <span className="rounded border border-[#383D47] bg-[#23262C] px-1.5 py-0.5 font-mono text-[10px] text-[#9BA1AD]">
-                  {isTauriDesktop() ? "Desktop" : "Local Lab"}
-                </span>
-              </div>
-              <div className="hidden items-center gap-1 text-[11px] text-[#8AC4A0] sm:flex">
-                <Lock className="h-2.5 w-2.5" />
-                100% 本地离线 · 音频不出本机
-              </div>
-            </div>
+            <svg viewBox="0 0 100 100" className="h-6 w-6" aria-hidden="true">
+              <line x1="18" y1="43" x2="18" y2="57" stroke="#A9AAB5" strokeWidth="8.5" strokeLinecap="round" />
+              <line x1="34" y1="33" x2="34" y2="67" stroke="#A9AAB5" strokeWidth="9.2" strokeLinecap="round" />
+              <line x1="50" y1="20" x2="50" y2="80" stroke="#A9AAB5" strokeWidth="10" strokeLinecap="round" />
+              <line x1="66" y1="33" x2="66" y2="67" stroke="#A9AAB5" strokeWidth="9.2" strokeLinecap="round" />
+              <line x1="82" y1="43" x2="82" y2="57" stroke="#A9AAB5" strokeWidth="8.5" strokeLinecap="round" />
+            </svg>
+            <span className="text-lg font-semibold text-[#E4E5F0]">Voinalyzer</span>
           </div>
 
-          {/* Desktop MD3 Navigation Tabs */}
-          <nav className="hidden items-center gap-1 rounded-md border border-[#303744] bg-[#14181E] p-1 md:flex">
+          {/* Floating Quiet Navigation Pill (Desktop) */}
+          <nav className="hidden items-center gap-1 rounded-full bg-[#18191F] p-1 md:flex">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = tab === item.key;
@@ -251,27 +223,25 @@ export default function App() {
                 <button
                   key={item.key}
                   onClick={() => setTab(item.key)}
-                  className={`flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition ${
+                  className={`flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[13px] font-semibold transition ${
                     active
-                      ? "bg-[#2B3746] text-[#E2ECF7]"
-                      : "text-[#9AA4B4] hover:bg-[#222832] hover:text-[#E3E7EE]"
+                      ? "bg-[#B3C6F9]/15 text-[#B3C6F9]"
+                      : "text-[#A9AAB5] hover:text-[#E4E5F0]"
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5" />
                   {item.label}
                   {item.key === "history" && history.length > 0 && (
-                    <span className="rounded bg-[#22252C] px-1.5 py-0.5 font-mono text-[10px] text-[#B8BDC7]">
-                      {history.length}
-                    </span>
+                    <span className="ml-0.5 text-[12px] opacity-70">{history.length}</span>
                   )}
                 </button>
               );
             })}
           </nav>
 
-          {/* Right Controls: MD3 Segmented Target Button + Models */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex overflow-hidden rounded-md border border-[#384150] bg-[#14181E] text-xs">
+          {/* Right Controls: Connected Target Toggle + Models Icon */}
+          <div className="flex items-center gap-2">
+            <div className="inline-flex gap-[2px] text-[13px]">
               {(
                 [
                   { id: "mtf", label: "女性化" },
@@ -280,86 +250,77 @@ export default function App() {
                 ] as const
               ).map((t, idx) => {
                 const active = targetProfile === t.id;
+                const radius = active
+                  ? "rounded-full"
+                  : idx === 0
+                  ? "rounded-l-full rounded-r-[4px]"
+                  : idx === 2
+                  ? "rounded-r-full rounded-l-[4px]"
+                  : "rounded-[4px]";
                 return (
                   <button
                     key={t.id}
                     onClick={() => setTargetProfile(t.id)}
-                    className={`flex items-center gap-1 px-2.5 py-1.5 transition ${
-                      idx > 0 ? "border-l border-[#384150]" : ""
-                    } ${
+                    className={`px-3 py-1.5 font-semibold transition ${radius} ${
                       active
-                        ? "bg-[#2B3746] font-semibold text-[#E2ECF7]"
-                        : "text-[#9AA4B4] hover:bg-[#222832] hover:text-[#E3E7EE]"
+                        ? "bg-[#B3C6F9] text-[#1D2D52]"
+                        : "bg-[#18191F] text-[#A9AAB5] hover:bg-[#23262E] hover:text-[#E4E5F0]"
                     }`}
                   >
-                    {active && <Check className="h-3 w-3 text-[#9CB4CC]" />}
                     {t.label}
                   </button>
                 );
               })}
             </div>
 
+            {refSession && (
+              <span className="fl-pill flex items-center gap-1 text-[#D9C0F2]">
+                {refSession.label}
+                <button onClick={() => setRefSession(null)} className="opacity-70 hover:opacity-100">
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
+
             <button
               onClick={() => {
                 refreshModels();
                 setModelsOpen(true);
               }}
-              className="md-btn-tonal flex items-center gap-1.5 px-2.5 py-1.5 text-xs"
-              title="管理本地 ONNX 增强模型"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-[#18191F] text-[#A9AAB5] transition hover:bg-[#23262E] hover:text-[#E4E5F0]"
+              title="模型"
             >
-              <Cpu className="h-3.5 w-3.5 text-[#B8BDC7]" />
-              <span className="hidden sm:inline">本地模型</span>
+              <Cpu className="h-4 w-4" />
             </button>
-
-            {refSession && (
-              <span className="flex items-center gap-1 rounded border border-[#474D59] bg-[#262930] px-2 py-1 text-[11px] text-[#E4E6EB]">
-                参考：{refSession.label}
-                <button
-                  onClick={() => setRefSession(null)}
-                  className="text-[#9BA1AD] hover:text-white"
-                  title="清除自定义参考音色"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </span>
-            )}
           </div>
         </div>
       </header>
 
-      {/* Main Content (bottom padding reserves space for mobile MD3 navigation bar) */}
-      <main className="mx-auto max-w-7xl px-4 py-5 pb-24 md:px-6 md:pb-8">
+      {/* Main Content */}
+      <main className="mx-auto max-w-6xl px-5 py-4 pb-24 md:pb-10">
         {!engineReady ? (
-          <div className="md-card flex flex-col items-center justify-center py-24 text-center">
+          <div className="fl-plate flex flex-col items-center justify-center py-28 text-center">
             {engineError ? (
               <>
-                <p className="text-sm font-semibold text-[#DF8B8B]">{engineError}</p>
+                <p className="text-[15px] font-medium text-[#FFB4AB]">{engineError}</p>
                 <button
                   onClick={() => window.location.reload()}
-                  className="md-btn-filled mt-4 px-4 py-2 text-xs"
+                  className="fl-btn-primary mt-5 px-6 py-2.5 text-[14px]"
                 >
-                  重新连接引擎
+                  重试
                 </button>
               </>
             ) : (
               <>
-                <Loader2 className="h-8 w-8 animate-spin text-[#B8BDC7]" />
-                <p className="mt-4 text-sm font-medium text-[#E4E6EB]">
-                  正在本机启动 Voinalyzer 离线声学引擎...
-                </p>
-                <p className="mt-1 text-xs text-[#8E95A2]">
-                  首次冷启动约需 2–4 秒，所有计算与录音均在本机完成
-                </p>
+                <Loader2 className="h-7 w-7 animate-spin text-[#B3C6F9]" />
+                <p className="mt-4 text-[15px] text-[#A9AAB5]">启动中</p>
               </>
             )}
           </div>
         ) : (
           <>
             {tab === "live" && (
-              <LiveMonitorPage
-                targetProfile={targetProfile}
-                targetRanges={activeTargetRanges}
-              />
+              <LiveMonitorPage targetProfile={targetProfile} targetRanges={activeTargetRanges} />
             )}
             {tab === "assess" && (
               <AssessmentPage
@@ -399,9 +360,9 @@ export default function App() {
         )}
       </main>
 
-      {/* Mobile MD3 Bottom Navigation Bar (Android-ready) */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-[#2B2F37] bg-[#181A1E]/98 px-2 py-1.5 backdrop-blur md:hidden">
-        <div className="grid grid-cols-4 gap-1">
+      {/* Mobile Floating Navigation Pill */}
+      <div className="fixed inset-x-4 bottom-3 z-30 md:hidden">
+        <nav className="grid grid-cols-4 rounded-full bg-[#18191F]/92 p-1 shadow-[0_8px_28px_rgba(0,0,0,0.45)] backdrop-blur-xl">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = tab === item.key;
@@ -409,28 +370,22 @@ export default function App() {
               <button
                 key={item.key}
                 onClick={() => setTab(item.key)}
-                className="flex flex-col items-center justify-center gap-1 py-1 text-[11px]"
+                className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-2 text-[11px] font-semibold transition ${
+                  active ? "bg-[#B3C6F9]/15 text-[#B3C6F9]" : "text-[#A9AAB5]"
+                }`}
               >
-                <span
-                  className={`flex h-7 w-12 items-center justify-center rounded-md transition ${
-                    active ? "bg-[#303540] text-[#F1F3F6]" : "text-[#8E95A2]"
-                  }`}
-                >
-                  <Icon className="h-4 w-4" />
-                </span>
-                <span className={active ? "font-semibold text-[#F1F3F6]" : "text-[#8E95A2]"}>
-                  {item.shortLabel}
-                </span>
+                <Icon className="h-4 w-4" />
+                {item.label}
               </button>
             );
           })}
-        </div>
-      </nav>
+        </nav>
+      </div>
 
-      {/* MD3 Local ONNX Models Manager Dialog */}
+      {/* Quiet Local Models Sheet */}
       {modelsOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-2xl rounded-lg border border-[#3A3F4A] bg-[#1E2025] p-5 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
+          <div className="w-full max-w-xl rounded-[24px] bg-[#18191F] p-6">
             <input
               ref={onnxInputRef}
               type="file"
@@ -445,156 +400,98 @@ export default function App() {
               }}
             />
 
-            <div className="flex items-start justify-between gap-3 border-b border-[#2F333C] pb-3.5">
-              <div>
-                <h3 className="flex items-center gap-2 text-base font-semibold text-[#F1F3F6]">
-                  <Cpu className="h-4 w-4 text-[#B8BDC7]" />
-                  本地 ONNX 增强模型管理器
-                </h3>
-                <p className="mt-1 font-mono text-[11px] text-[#8E95A2]">
-                  目录：{modelsDir || "~/.voinalyzer/models/"}
-                </p>
-              </div>
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="text-[20px] font-semibold text-[#E4E5F0]">本地模型</h3>
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => openLocalModelsDir().catch(() => {})}
-                  className="md-btn-tonal flex items-center gap-1.5 px-2.5 py-1.5 text-xs"
+                  className="fl-btn-tonal flex items-center gap-1.5 px-3.5 py-1.5 text-[13px]"
                 >
                   <FolderOpen className="h-3.5 w-3.5" />
-                  打开目录
+                  目录
                 </button>
                 <button
                   onClick={() => setModelsOpen(false)}
-                  className="rounded-md p-1.5 text-[#9BA1AD] hover:bg-[#2B2F38] hover:text-white"
+                  className="flex h-8 w-8 items-center justify-center rounded-full bg-[#23262E] text-[#A9AAB5] hover:text-[#E4E5F0]"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
             </div>
 
+            {modelsDir && (
+              <p className="mt-1 truncate text-[12px] text-[#A9AAB5]/70">{modelsDir}</p>
+            )}
+
             {modelMsg && (
-              <div
-                className={`mt-3 rounded-md border px-3 py-2 text-xs ${
-                  modelMsg.type === "ok"
-                    ? "border-[#354B3E] bg-[#1C2721] text-[#A4D4B7]"
-                    : "border-[#543438] bg-[#291B1D] text-[#E6A3A3]"
+              <p
+                className={`mt-3 text-[13px] ${
+                  modelMsg.type === "ok" ? "text-[#B3C6F9]" : "text-[#FFB4AB]"
                 }`}
               >
                 {modelMsg.text}
-              </div>
+              </p>
             )}
 
-            <div className="mt-4 max-h-[65vh] space-y-4 overflow-y-auto pr-1">
-              <div className="space-y-2.5">
-                <div className="text-xs font-semibold text-[#C5CBD6]">
-                  已接入 ONNX 神经引擎（支持自动校验导入 / 删除，未装时 DSP 自动接管）
-                </div>
-                {models
-                  .filter((m) => m.engine_ready)
-                  .map((m) => (
-                    <div
-                      key={m.id}
-                      className="space-y-2 rounded-md border border-[#32363F] bg-[#16181C] p-3.5"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-mono text-xs font-semibold text-[#F1F3F6]">
-                              {m.id}
-                            </span>
-                            <span className="rounded bg-[#262930] px-1.5 py-0.5 text-[10px] text-[#9BA1AD]">
-                              {m.tier} · {m.params} · ~{m.size_mb} MB
-                            </span>
-                            {m.installed && (
-                              <span className="rounded border border-[#354B3E] bg-[#1C2721] px-1.5 py-0.5 text-[10px] font-medium text-[#8AC4A0]">
-                                已启用 ({m.installed_size_mb} MB)
-                              </span>
-                            )}
-                          </div>
-                          <div className="mt-1 text-xs text-[#C5CBD6]">{m.role_zh}</div>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {m.can_auto_download && !m.installed && (
-                            <button
-                              disabled={busyModelId !== null}
-                              onClick={() => handleDownloadModel(m.id)}
-                              className="md-btn-filled flex items-center gap-1 px-2.5 py-1.5 text-xs"
-                            >
-                              {busyModelId === m.id ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
-                                <Download className="h-3.5 w-3.5" />
-                              )}
-                              一键下载
-                            </button>
-                          )}
-
-                          {m.can_manual_import && (
-                            <button
-                              disabled={busyModelId !== null}
-                              onClick={() => {
-                                importTargetRef.current = m.id;
-                                onnxInputRef.current?.click();
-                              }}
-                              className="md-btn-tonal flex items-center gap-1 px-2.5 py-1.5 text-xs"
-                            >
-                              {busyModelId === m.id && importTargetRef.current === m.id ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
-                                <Upload className="h-3.5 w-3.5" />
-                              )}
-                              {m.installed ? "替换 .onnx" : "导入本地 .onnx"}
-                            </button>
-                          )}
-
-                          {m.installed && (
-                            <button
-                              disabled={busyModelId !== null}
-                              onClick={() => handleDeleteModel(m.id)}
-                              className="flex items-center gap-1 rounded-md border border-[#543438] bg-[#291B1D] px-2 py-1.5 text-xs text-[#DF8B8B] hover:bg-[#362225] disabled:opacity-40"
-                              title="删除该本地模型"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          )}
-                        </div>
+            <div className="fl-seg-list mt-4 max-h-[60vh] overflow-y-auto">
+              {models
+                .filter((m) => m.engine_ready)
+                .map((m) => (
+                  <div
+                    key={m.id}
+                    className="fl-seg-row flex flex-wrap items-center justify-between gap-3 !bg-[#23262E] px-4 py-3"
+                  >
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[14px] font-semibold text-[#E4E5F0]">{m.id}</span>
+                        <span className="text-[12px] text-[#A9AAB5]">
+                          {m.installed ? `${m.installed_size_mb} MB` : `~${m.size_mb} MB`}
+                        </span>
                       </div>
-                      {m.format_hint_zh && (
-                        <div className="text-[11px] text-[#8E95A2]">
-                          格式：{m.format_hint_zh} · 参考：<span className="font-mono">{m.repo_hint}</span>
-                        </div>
+                      <div className="mt-0.5 text-[12px] text-[#A9AAB5]">{m.role_zh}</div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      {m.can_auto_download && !m.installed && (
+                        <button
+                          disabled={busyModelId !== null}
+                          onClick={() => handleDownloadModel(m.id)}
+                          className="fl-btn-primary flex items-center gap-1 px-3.5 py-1.5 text-[13px]"
+                        >
+                          {busyModelId === m.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Download className="h-3.5 w-3.5" />
+                          )}
+                          下载
+                        </button>
+                      )}
+                      {m.can_manual_import && (
+                        <button
+                          disabled={busyModelId !== null}
+                          onClick={() => {
+                            importTargetRef.current = m.id;
+                            onnxInputRef.current?.click();
+                          }}
+                          className="fl-btn-tonal flex items-center gap-1 px-3.5 py-1.5 text-[13px]"
+                        >
+                          <Upload className="h-3.5 w-3.5" />
+                          {m.installed ? "替换" : "导入"}
+                        </button>
+                      )}
+                      {m.installed && (
+                        <button
+                          disabled={busyModelId !== null}
+                          onClick={() => handleDeleteModel(m.id)}
+                          className="flex h-8 w-8 items-center justify-center rounded-full bg-[#4D1E1E] text-[#FFB4AB]"
+                          title="删除"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
                       )}
                     </div>
-                  ))}
-              </div>
-
-              <div className="space-y-2 border-t border-[#2F333C] pt-3">
-                <div className="text-xs font-semibold text-[#8E95A2]">
-                  后续扩展路线图（暂未接入 ONNX 推理，当前由 0 参数物理 DSP 运行）
-                </div>
-                {models
-                  .filter((m) => !m.engine_ready)
-                  .map((m) => (
-                    <div
-                      key={m.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#2B2F37] bg-[#16181C]/70 px-3.5 py-2.5"
-                    >
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-xs text-[#B8BDC7]">{m.id}</span>
-                          <span className="rounded bg-[#23262C] px-1.5 py-0.5 text-[10px] text-[#8E95A2]">
-                            {m.tier} · {m.params}
-                          </span>
-                        </div>
-                        <div className="mt-0.5 text-[11px] text-[#8E95A2]">{m.role_zh}</div>
-                      </div>
-                      <span className="rounded bg-[#23262C] px-2 py-1 text-[11px] text-[#8E95A2]">
-                        待接入（DSP 运行中）
-                      </span>
-                    </div>
-                  ))}
-              </div>
+                  </div>
+                ))}
             </div>
           </div>
         </div>
